@@ -105,6 +105,11 @@ Future<List<int>> _get(String url, {int attempt = 1}) async {
   try {
     final request = await client.getUrl(Uri.parse(url));
     request.headers.set('User-Agent', 'dart_ripgrep-updater');
+    // Anonymous API calls are rate limited per IP, which CI runners share.
+    final token = Platform.environment['GH_TOKEN'];
+    if (token != null && request.uri.host == 'api.github.com') {
+      request.headers.set('Authorization', 'Bearer $token');
+    }
     final response = await request.close();
     if (response.statusCode >= 500 && attempt < 4) {
       await response.drain<void>();
@@ -112,7 +117,11 @@ Future<List<int>> _get(String url, {int attempt = 1}) async {
       return await _get(url, attempt: attempt + 1);
     }
     if (response.statusCode != 200) {
-      throw HttpException('HTTP ${response.statusCode}', uri: Uri.parse(url));
+      final body = await utf8.decodeStream(response);
+      throw HttpException(
+        'HTTP ${response.statusCode}: $body',
+        uri: Uri.parse(url),
+      );
     }
     return [for (final chunk in await response.toList()) ...chunk];
   } finally {

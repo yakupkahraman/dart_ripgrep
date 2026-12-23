@@ -21,6 +21,8 @@ jobs:
       - run: dart pub get --no-example
       - id: update
         run: dart run tool/update_ripgrep.dart
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: steps.update.outputs.ripgrep
         run: dart format lib/src/release.dart
       - if: steps.update.outputs.ripgrep
